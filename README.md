@@ -67,13 +67,13 @@ Requests use `max_completion_tokens`, which current OpenAI models require and Ai
 
 ## Model metadata and offline use
 
-Aixy's public catalog returns IDs, not context limits, prices, or capabilities. Discovered entries therefore start with these local defaults:
+Aixy's model list returns IDs and, when Aixy knows it, each model's context size as `context_length`, which the extension uses as the context window. It returns no output limits, prices, or capabilities, so discovered entries start with these local defaults:
 
 | Setting | Default |
 | --- | --- |
 | Input | Text |
 | Reasoning controls | Disabled |
-| Context window | 32,768 tokens |
+| Context window | The reported size, or 32,768 tokens without one |
 | Maximum output | 4,096 tokens |
 | Price estimate | Zero / unknown |
 
