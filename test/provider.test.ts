@@ -18,6 +18,30 @@ async function setup(key = "gak_test") {
 }
 
 describe("Aixy discovery", () => {
+  it("uses the context size a model reports and keeps the default otherwise", () => {
+    const models = parseModels(
+      {
+        data: [
+          { id: "openai/known", context_length: 400000 },
+          { id: "openai/small", context_length: 2048 },
+          { id: "openai/unknown" },
+          { id: "openai/text", context_length: "400000" },
+          { id: "openai/zero", context_length: 0 },
+          { id: "openai/fraction", context_length: 1.5 },
+        ],
+      },
+      DEFAULT_BASE_URL,
+    );
+    expect(models.map(({ contextWindow, maxTokens }) => [contextWindow, maxTokens])).toEqual([
+      [400000, 4096],
+      [2048, 2048],
+      [32768, 4096],
+      [32768, 4096],
+      [32768, 4096],
+      [32768, 4096],
+    ]);
+  });
+
   it("authenticates, preserves qualified IDs and aliases, and deduplicates", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")

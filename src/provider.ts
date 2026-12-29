@@ -4,6 +4,10 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/compat";
 
 export const DEFAULT_BASE_URL = "https://api.aixy-gateway.com/v1";
 
+// Defaults for what /v1/models does not say about a model.
+const DEFAULT_CONTEXT_WINDOW = 32768;
+const DEFAULT_MAX_TOKENS = 4096;
+
 export function normalizeBaseUrl(value: string): string {
   const url = new URL(value);
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
@@ -22,7 +26,8 @@ export function parseModels(body: unknown, baseUrl: string): Model<"openai-compl
   if (typeof body !== "object" || body === null || !("data" in body) || !Array.isArray(body.data)) {
     throw new Error("Aixy returned an invalid model catalog.");
   }
-  const ids = new Set<string>();
+  // The size the catalog reports for each model, or the default when it reports none.
+  const windows = new Map<string, number>();
   for (const entry of body.data as unknown[]) {
     if (
       typeof entry !== "object" ||
@@ -33,20 +38,22 @@ export function parseModels(body: unknown, baseUrl: string): Model<"openai-compl
     ) {
       throw new Error("Aixy returned an invalid model catalog.");
     }
-    ids.add(entry.id);
+    const reported = "context_length" in entry ? entry.context_length : undefined;
+    const known = typeof reported === "number" && Number.isSafeInteger(reported) && reported > 0;
+    windows.set(entry.id, known ? reported : DEFAULT_CONTEXT_WINDOW);
   }
-  return Array.from(ids, (id) => ({
+  return Array.from(windows, ([id, contextWindow]) => ({
     id,
     name: id,
     provider: "aixy",
     api: "openai-completions",
     baseUrl,
-    // /v1/models does not advertise capabilities, limits, or prices. Users can
-    // supply verified metadata through Pi's models.json modelOverrides.
+    // /v1/models advertises a context size at most: no capabilities, output limits or prices.
+    // Users can supply verified metadata through Pi's models.json modelOverrides.
     reasoning: false,
     input: ["text"],
-    contextWindow: 32768,
-    maxTokens: 4096,
+    contextWindow,
+    maxTokens: Math.min(DEFAULT_MAX_TOKENS, contextWindow),
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     compat: {
       supportsStore: false,
